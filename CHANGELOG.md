@@ -16,6 +16,11 @@ Changelog
   avoids slow cases and needless curve subdivisions but only guarantees that
   output contours are disjoint or nested up to a small tolerance.
 
+### Fixes
+
+- NaN coordinates now throw `LineSweeperException.NaNInput`. Before, they
+  threw a misleading `InternalException` or crashed inside linesweeper.
+
 1.0.0
 -----
 

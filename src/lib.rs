@@ -1,5 +1,5 @@
-use kurbo::{BezPath, Point, PathEl};
-use linesweeper::{binary_op, BinaryOp, FillRule as LsFillRule, Error as LsError};
+use kurbo::{BezPath, PathEl, Point, Shape};
+use linesweeper::{binary_op_with_eps, BinaryOp, Error as LsError, FillRule as LsFillRule};
 use std::sync::Mutex;
 
 #[derive(uniffi::Object)]
@@ -173,6 +173,37 @@ impl BezierPath {
     }
 }
 
+/// Validates the input and returns the accuracy `linesweeper::binary_op` would use for it.
+fn default_eps(paths: &[&BezPath]) -> Result<f64, LineSweeperError> {
+    // Check every coordinate: the bounding box ignores NaN, and linesweeper panics on it.
+    let coords = || {
+        paths
+            .iter()
+            .flat_map(|p| p.elements())
+            .flat_map(|el| match *el {
+                PathEl::MoveTo(p) | PathEl::LineTo(p) => vec![p],
+                PathEl::QuadTo(p1, p2) => vec![p1, p2],
+                PathEl::CurveTo(p1, p2, p3) => vec![p1, p2, p3],
+                PathEl::ClosePath => vec![],
+            })
+            .flat_map(|p| [p.x, p.y])
+    };
+    if coords().any(f64::is_nan) {
+        return Err(LineSweeperError::NaNInput);
+    }
+    if coords().any(f64::is_infinite) {
+        return Err(LineSweeperError::InfiniteInput);
+    }
+    let bbox = paths
+        .iter()
+        .map(|p| p.bounding_box())
+        .reduce(|a, b| a.union(b))
+        .unwrap_or_default();
+    let min = bbox.min_x().min(bbox.min_y());
+    let max = bbox.max_x().max(bbox.max_y());
+    Ok((min.abs().max(max.abs()) * (f64::EPSILON * 64.0)).max(1e-6))
+}
+
 fn convert_contours_to_paths(contours: linesweeper::topology::Contours) -> Vec<BezierPath> {
     contours
         .contours()
@@ -181,7 +212,6 @@ fn convert_contours_to_paths(contours: linesweeper::topology::Contours) -> Vec<B
         })
         .collect()
 }
-
 
 // Create a wrapper for the result since UniFFI doesn't support Vec<Object>
 #[derive(uniffi::Record)]
@@ -200,11 +230,13 @@ pub fn boolean_operation(
     let kurbo_a = path_a.to_kurbo_path();
     let kurbo_b = path_b.to_kurbo_path();
 
-    let result = binary_op(
+    let eps = default_eps(&[&kurbo_a, &kurbo_b])?;
+    let result = binary_op_with_eps(
         &kurbo_a,
         &kurbo_b,
         LsFillRule::from(fill_rule),
         BinaryOp::from(operation),
+        eps,
     )?;
 
     // Convert results back to our BezierPath type

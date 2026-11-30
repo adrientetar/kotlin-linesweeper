@@ -83,6 +83,13 @@ class LineSweeperTest {
 
     @Test
     fun testInvalidInput() {
+        // NaN in the middle of a contour (linesweeper itself would panic on it).
+        val nan = BezierPath().apply {
+            moveTo(0.0, 0.0)
+            lineTo(Double.NaN, 5.0)
+            lineTo(5.0, 5.0)
+            closePath()
+        }
         val infinite = rect(0.0, 0.0, Double.POSITIVE_INFINITY, 1.0)
         val open = BezierPath().apply {
             moveTo(0.0, 0.0)
@@ -91,6 +98,7 @@ class LineSweeperTest {
         }
 
         for ((path, expected) in listOf(
+            nan to LineSweeperException.NaNInput::class,
             infinite to LineSweeperException.InfiniteInput::class,
             open to LineSweeperException.InternalException::class,
         )) {
