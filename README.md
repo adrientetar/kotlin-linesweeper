@@ -79,12 +79,12 @@ val result = try {
         BooleanOperation.UNION,
         FillRule.EVEN_ODD,
     )
-} catch (e: LineSweeperException.InfiniteInputException) {
+} catch (e: LineSweeperException.InfiniteInput) {
     // Handle infinite coordinate values
-} catch (e: LineSweeperException.NaNInputException) {
+} catch (e: LineSweeperException.NaNInput) {
     // Handle NaN coordinate values
-} catch (e: LineSweeperException.NonClosedPathException) {
-    // Handle non-closed paths
+} catch (e: LineSweeperException.InternalException) {
+    // Handle other failures, such as non-closed paths
 }
 
 println("Union result has ${result.paths.size} path(s)")
