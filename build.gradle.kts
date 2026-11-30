@@ -98,6 +98,7 @@ tasks.register<Exec>("generateKotlinBindings") {
     }
 
     val libPath = "target/release/${nativeLibName.get()}"
+    inputs.file(libPath)
     commandLine(
         cargoPath.get(), "run",
         "--features=uniffi/cli", "--bin", "uniffi-bindgen", "generate",
