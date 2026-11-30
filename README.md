@@ -23,7 +23,7 @@ repositories {
     mavenCentral()
 }
 
-val linesweeperVersion = "1.0.0"
+val linesweeperVersion = "2.0.0"
 val linesweeperTarget = run {
     val os = System.getProperty("os.name").lowercase()
     val arch = System.getProperty("os.arch").lowercase()

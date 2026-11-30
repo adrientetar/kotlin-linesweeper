@@ -16,8 +16,9 @@ path = "uniffi-bindgen.rs"
 
 [dependencies]
 uniffi = { version = "0.31.0", features = ["cli"] }
-linesweeper = { git = "https://iris.radicle.xyz/rad%3Az2jbcL8tV3Fqqqk1yPyGkDTjgaTfH.git", rev = "f68d1825a236520269465568fe8a905ea079181a" }
-kurbo = "0.12"
+linesweeper = "0.5.0"
+# Must match linesweeper's kurbo version (`cargo tree -i kurbo` should show one).
+kurbo = "0.13"
 thiserror = "1.0"
 
 [build-dependencies]
