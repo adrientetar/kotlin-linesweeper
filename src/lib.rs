@@ -619,15 +619,6 @@ mod tests {
         assert!(BezierPath::new().contour_groups(FillRule::NonZero).unwrap().is_empty());
     }
 
-    #[test]
-    fn test_contour_groups_curves() {
-        let path = BezierPath::new();
-        path.move_to(0.0, 0.0);
-        path.curve_to(0.0, 10.0, 10.0, 10.0, 10.0, 0.0);
-        path.close_path();
-        assert_eq!(groups(&path), vec![(vec![0], true)]);
-    }
-
     fn spike() -> BezierPath {
         // A triangle with a zero-width spike from (20, 30) out to (50, 30) and back.
         let path = BezierPath::new();

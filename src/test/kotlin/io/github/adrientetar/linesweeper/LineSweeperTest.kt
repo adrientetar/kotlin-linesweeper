@@ -1,6 +1,7 @@
 package io.github.adrientetar.linesweeper
 
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
 import kotlin.test.Test
 
 class LineSweeperTest {
@@ -61,6 +62,27 @@ class LineSweeperTest {
         val segments = booleanOperation(quad, BezierPath(), BooleanOperation.UNION, FillRule.NON_ZERO).segments()
         assertThat(segments).contains(PathSegment.QuadTo(50.0, 100.0, 0.0, 0.0))
         assertThat(segments.filterIsInstance<PathSegment.CurveTo>()).isEmpty()
+    }
+
+    @Test
+    fun testCurvesAreIntersected() {
+        // Two radius-10 circles made of cubics, 10 apart: every crossing is curve–curve.
+        // The curves are split where the circles cross, at (5, ±8.662).
+        val left = circle(0.0, 0.0, 10.0)
+        val right = circle(10.0, 0.0, 10.0)
+        assertThat(svg(booleanOperation(left, right, BooleanOperation.INTERSECTION, FillRule.NON_ZERO)))
+            .isEqualTo(
+                "M0 0 C0 -3.701 2.011 -6.933 5 -8.662 C7.989 -6.933 10 -3.701 10 0 " +
+                    "C10 3.701 7.989 6.933 5 8.662 C2.011 6.933 0 3.701 0 0 Z"
+            )
+        // Untouched quarter arcs keep their exact control points. "L5 -8.662" is a ~1e-10
+        // segment linesweeper leaves at one crossing.
+        assertThat(svg(booleanOperation(left, right, BooleanOperation.UNION, FillRule.NON_ZERO)))
+            .isEqualTo(
+                "M-10 0 C-10 -5.523 -5.523 -10 0 -10 C1.821 -10 3.529 -9.513 5 -8.662 L5 -8.662 " +
+                    "C6.471 -9.513 8.179 -10 10 -10 C15.523 -10 20 -5.523 20 0 C20 5.523 15.523 10 10 10 " +
+                    "C8.179 10 6.471 9.513 5 8.662 C3.529 9.513 1.821 10 0 10 C-5.523 10 -10 5.523 -10 0 Z"
+            )
     }
 
     @Test
@@ -140,6 +162,32 @@ class LineSweeperTest {
         ).inOrder()
     }
 
+    @Test
+    fun testQueriesFollowCurves() {
+        // Both squares are inside the circle's bounding box; only the second is inside the circle.
+        val circle = circle(0.0, 0.0, 10.0)
+        val outsideCurve = rect(8.0, 8.0, 9.0, 9.0)
+        val insideCurve = rect(6.0, 6.0, 7.0, 7.0)
+        assertThat(circle.isDisjointFrom(outsideCurve, FillRule.NON_ZERO)).isTrue()
+        assertThat(circle.isDisjointFrom(insideCurve, FillRule.NON_ZERO)).isFalse()
+        assertThat(circle.isDisjointFrom(circle(15.0, 0.0, 10.0), FillRule.NON_ZERO)).isFalse()
+
+        val path = BezierPath().apply {
+            addCircle(0.0, 0.0, 10.0)
+            addRect(8.0, 8.0, 9.0, 9.0)
+            addCircle(50.0, 0.0, 10.0)
+            addCircle(50.0, 0.0, 5.0, clockwise = true)
+            addCircle(100.0, 0.0, 10.0)
+            addCircle(110.0, 0.0, 10.0)
+        }
+        assertThat(path.contourGroups(FillRule.NON_ZERO)).containsExactly(
+            ContourGroup(contours = listOf(0), isSimple = true),
+            ContourGroup(contours = listOf(1), isSimple = true),
+            ContourGroup(contours = listOf(2, 3), isSimple = true),
+            ContourGroup(contours = listOf(4, 5), isSimple = false),
+        ).inOrder()
+    }
+
     private fun BooleanOperationResult.segments(): List<PathSegment> =
         paths.flatMap { it.getSegments() }
 
@@ -162,6 +210,35 @@ class LineSweeperTest {
             val (x1, y1) = points[(i + 1) % points.size]
             x0 * y1 - x1 * y0
         } / 2
+    }
+
+    /** SVG path data for the result, rounded to 3 decimals. */
+    private fun svg(result: BooleanOperationResult): String = result.segments().joinToString(" ") {
+        fun n(vararg values: Double) = values.joinToString(" ") { v ->
+            "%.3f".format(Locale.ROOT, v).trimEnd('0').trimEnd('.').replace("-0", "0").ifEmpty { "0" }
+        }
+        when (it) {
+            is PathSegment.MoveTo -> "M${n(it.x, it.y)}"
+            is PathSegment.LineTo -> "L${n(it.x, it.y)}"
+            is PathSegment.QuadTo -> "Q${n(it.cpX, it.cpY, it.x, it.y)}"
+            is PathSegment.CurveTo -> "C${n(it.cp1X, it.cp1Y, it.cp2X, it.cp2Y, it.x, it.y)}"
+            PathSegment.ClosePath -> "Z"
+        }
+    }
+
+    private fun circle(cx: Double, cy: Double, r: Double): BezierPath =
+        BezierPath().apply { addCircle(cx, cy, r) }
+
+    /** Adds a circle made of four cubics, counter-clockwise in a y-up system unless [clockwise]. */
+    private fun BezierPath.addCircle(cx: Double, cy: Double, r: Double, clockwise: Boolean = false) {
+        val k = 0.5522847498 * r
+        val s = if (clockwise) -1.0 else 1.0
+        moveTo(cx + r, cy)
+        curveTo(cx + r, cy + s * k, cx + k, cy + s * r, cx, cy + s * r)
+        curveTo(cx - k, cy + s * r, cx - r, cy + s * k, cx - r, cy)
+        curveTo(cx - r, cy - s * k, cx - k, cy - s * r, cx, cy - s * r)
+        curveTo(cx + k, cy - s * r, cx + r, cy - s * k, cx + r, cy)
+        closePath()
     }
 
     private fun rect(x0: Double, y0: Double, x1: Double, y1: Double): BezierPath =
