@@ -16,6 +16,14 @@ Changelog
   avoids slow cases and needless curve subdivisions but only guarantees that
   output contours are disjoint or nested up to a small tolerance.
 
+### New
+
+- `BezierPath.isDisjointFrom(other, fillRule)`: checks whether two paths
+  overlap without computing a boolean operation.
+- `BezierPath.contourGroups(fillRule)`: groups a path's contours by which ones
+  overlap, share edges or nest, and reports for each group whether a union
+  would change it (`ContourGroup.isSimple`).
+
 ### Fixes
 
 - NaN coordinates now throw `LineSweeperException.NaNInput`. Before, they

@@ -104,7 +104,40 @@ class LineSweeperTest {
         )) {
             assertThat(runCatching { booleanOperation(path, a, BooleanOperation.UNION, FillRule.NON_ZERO) }
                 .exceptionOrNull()).isInstanceOf(expected.java)
+            assertThat(runCatching { a.isDisjointFrom(path, FillRule.NON_ZERO) }
+                .exceptionOrNull()).isInstanceOf(expected.java)
+            assertThat(runCatching { path.contourGroups(FillRule.NON_ZERO) }
+                .exceptionOrNull()).isInstanceOf(expected.java)
         }
+    }
+
+    @Test
+    fun testIsDisjointFromUsesFillRule() {
+        // A small square inside the hole of a ring made of two same-direction squares.
+        val ring = BezierPath().apply {
+            addRect(0.0, 0.0, 30.0, 30.0)
+            addRect(10.0, 10.0, 20.0, 20.0)
+        }
+        val inHole = rect(12.0, 12.0, 18.0, 18.0)
+        assertThat(ring.isDisjointFrom(inHole, FillRule.EVEN_ODD)).isTrue()
+        assertThat(ring.isDisjointFrom(inHole, FillRule.NON_ZERO)).isFalse()
+    }
+
+    @Test
+    fun testContourGroups() {
+        val path = BezierPath().apply {
+            addRect(0.0, 0.0, 10.0, 10.0)
+            addRect(50.0, 0.0, 60.0, 10.0, clockwise = true)
+            addRect(5.0, 5.0, 15.0, 15.0)
+            addRect(100.0, 0.0, 110.0, 10.0, clockwise = true)
+            addRect(102.0, 2.0, 108.0, 8.0)
+        }
+
+        assertThat(path.contourGroups(FillRule.NON_ZERO)).containsExactly(
+            ContourGroup(contours = listOf(0, 2), isSimple = false),
+            ContourGroup(contours = listOf(1), isSimple = true),
+            ContourGroup(contours = listOf(3, 4), isSimple = true),
+        ).inOrder()
     }
 
     private fun BooleanOperationResult.segments(): List<PathSegment> =
